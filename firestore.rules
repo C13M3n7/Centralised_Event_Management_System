@@ -1,0 +1,261 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper function to check if user is admin
+    function isAdmin() {
+      return request.auth != null && (
+        request.auth.token.admin == true || 
+        request.auth.token.role == 'admin' ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+    
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Helper function to check if user owns the resource
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    // Events collection (with nested vendors/menuItems)
+    match /events/{eventId} {
+      allow read, list: if true;
+      allow create, update, delete: if isAdmin();
+      allow write, update, delete: if isAuthenticated();
+
+      match /vendors/{vendorId} {
+        allow read: if true;
+        allow create: if request.auth != null && (
+          isAdmin() ||
+          request.resource.data.userId == request.auth.uid
+        );
+        allow update, delete: if isAdmin();
+
+        match /menuItems/{itemId} {
+          allow read: if true;
+          allow create, update, delete: if isAdmin();
+        }
+      }
+    }
+
+    // Past events
+    match /pastEvents/{eventId} {
+      allow read, list: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Emails
+    match /emails/{emailId} {
+      allow create, update, read, delete: if true;
+    }
+
+    // Email OTPs
+    match /emailOtps/{email} {
+      allow create, get, delete: if true;
+      allow update: if request.resource.data.keys().hasAny(['verified', 'verifiedAt', 'attempts']);
+    }
+
+    // Users collection - consolidated rules
+    match /users/{userId} {
+      allow get, list: if true;
+      allow read, write, create, update: if isOwner(userId) || isAdmin();
+    }
+
+    // Email to UID
+    match /emailToUid/{email} {
+      allow create: if request.resource.data.keys().hasAll(['uid']);
+      allow get, update, delete: if true;
+    }
+
+    // Registrations
+    match /registrations/{userId} {
+      allow get: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Payments - consolidated rules
+    match /payments/{paymentId} {
+      allow read: if true;
+      allow create, delete: if isAuthenticated();
+      allow update: if true; // Allow server-side API to update payment status for QR verification
+    }
+
+    // Vendor collection group rules
+    match /{path=**}/vendors/{vendorId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Ticket shares
+    match /ticketShares/{docId} {
+      allow create: if true;
+      allow read, update, delete: if false;
+    }
+
+    // Table codes
+    match /tableCodes/{tableCode} {
+      allow read, write: if true;
+    }
+
+    // Vendor registration forms
+    match /vendorRegistrationForms/{formId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+
+    // Vendor applications
+    match /vendorApplications/{applicationId} {
+      allow read, write: if true;
+    }
+
+    // Vendors collection - consolidated rules
+    match /vendors/{vendorId} {
+      allow read: if true;
+      allow write, create: if isAuthenticated();
+    }
+
+    // FNB Payment
+    match /fnbpayment/{paymentId} {
+      allow read, write: if true;
+    }
+
+    // ===========================================
+    // PROMO CODE SYSTEM RULES
+    // ===========================================
+
+    // Main promo codes collection (admin managed)
+    match /promocodes/{promoId} {
+      // Admins can do everything with promo codes
+      allow read, write, create, update, delete: if isAdmin();
+      // Authenticated users can read active promo codes for validation
+      allow read: if isAuthenticated();
+      // Allow updates for usage count increments
+      allow update: if isAuthenticated();
+    }
+
+    // User promo assignments (distributed promo codes)
+    match /user_promos/{userPromoId} {
+      // Users can read their own promo codes
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      // Admins can read all user promo codes  
+      allow read: if isAdmin();
+      // Admins can create user promo assignments (for distribution)
+      allow create: if isAdmin();
+      // Users can update and delete their own promo codes (for usage/removal)
+      allow update, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      // Admins can update and delete any user promo
+      allow update, delete: if isAdmin();
+    }
+
+    // Promo code usage tracking - TEMPORARY PERMISSIVE
+    match /promocode_usage/{usageId} {
+      allow read, write, create, update, delete: if isAuthenticated();
+    }
+
+    // ===========================================
+    // LOYALTY POINTS SYSTEM RULES
+    // ===========================================
+
+    // Loyalty Points Balance (per user)
+    match /loyaltyPoints/{userId} {
+      allow read, write, create, update: if isAuthenticated();
+      allow delete: if isAdmin();
+    }
+    
+    // Loyalty Transactions (earning/spending history) 
+    match /loyaltyTransactions/{transactionId} {
+      allow read, write, create, update: if isAuthenticated();
+      allow delete: if isAdmin();
+    }
+    
+    // Loyalty Points Configuration (admin settings)
+    match /loyaltyPointsConfig/{configId} {
+      allow read: if isAuthenticated();
+      allow write, create, update, delete: if isAdmin();
+    }
+    
+    // Points Locks (for preventing duplicate awards)
+    match /pointsLocks/{lockId} {
+      allow read, write, create, delete: if isAuthenticated();
+    }
+
+    // ===========================================
+    // OTHER COLLECTIONS
+    // ===========================================
+
+    // Orders/Purchases collection
+    match /orders/{orderId} {
+      allow read, write, create: if isAuthenticated();
+    }
+    
+    // Tickets collection
+    match /tickets/{ticketId} {
+      allow read, write, create, update, delete: if isAuthenticated();
+    }
+    
+    // F&B items collection
+    match /fnbItems/{itemId} {
+      allow read: if true;
+      allow write, create, update, delete: if isAuthenticated();
+    }
+    
+    // F&B orders collection
+    match /fnbOrders/{orderId} {
+      allow read, write, create: if isAuthenticated();
+    }
+    
+    // Notifications collection
+    match /notifications/{notificationId} {
+      allow read, write, create: if isAuthenticated();
+      allow update, delete: if isAdmin();
+    }
+    
+    // Admin announcements
+    match /announcements/{announcementId} {
+      allow read: if true;
+      allow write, create, update, delete: if isAdmin();
+    }
+    
+    // Analytics and reports (admin only)
+    match /analytics/{document=**} {
+      allow read, write, create, update, delete: if isAdmin();
+    }
+    
+    // System settings (admin only)
+    match /settings/{document=**} {
+      allow read, write, create, update, delete: if isAdmin();
+    }
+    
+    // Reviews and ratings
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated();
+    }
+    
+    // Support tickets
+    match /support/{ticketId} {
+      allow read, write, create: if isAuthenticated();
+    }
+    
+    // Audit logs (admin only)
+    match /audit_logs/{document=**} {
+      allow read, write, create: if isAdmin();
+    }
+    
+    // Admin Notifications
+    match /admin_notifications/{notificationId} {
+      allow read: if isAdmin();
+      allow write, create, update, delete: if isAdmin();
+    }
+
+    // FALLBACK RULES FOR DEVELOPMENT - TEMPORARY
+    match /{document=**} {
+      allow read, write: if isAuthenticated();
+    }
+  }
+}

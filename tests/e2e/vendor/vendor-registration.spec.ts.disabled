@@ -1,0 +1,141 @@
+import { test, expect } from '@playwright/test';
+
+const mockVendorData = {
+  businessName: 'Acme Supplies',
+  registrationNumber: 'REG-123456',
+  contactPerson: 'John Doe',
+  email: 'vendor@example.com',
+  phone: '+61123456789',
+  category: 'Retail',
+  description: 'We provide event supplies.'
+};
+
+test.describe('Vendor Registration', () => {
+  test.beforeEach(async ({ page }) => {
+    // Go to home page
+    await page.goto('/');
+  });
+
+  test('should display validation errors for empty form submission', async ({ page }) => {
+    // Navigate to vendor registration
+    await page.goto('/vendor-apply');
+    
+    // Try to submit empty form
+    await page.getByRole('button', { name: /submit/i }).click();
+    
+    // Check for validation messages
+    await expect(page.getByText('Business name is required')).toBeVisible();
+    await expect(page.getByText('Registration number is required')).toBeVisible();
+    await expect(page.getByText('Contact information is required')).toBeVisible();
+  });
+
+  test('should successfully submit vendor registration with valid data', async ({ page }) => {
+    // Navigate to vendor registration
+    await page.goto('/vendor-apply');
+    
+    // Fill in the form with valid data
+    await page.getByLabel('Business Name').fill(mockVendorData.businessName);
+    await page.getByLabel('Registration Number').fill(mockVendorData.registrationNumber);
+    await page.getByLabel('Contact Person').fill(mockVendorData.contactPerson);
+    await page.getByLabel('Email').fill(mockVendorData.email);
+    await page.getByLabel('Phone').fill(mockVendorData.phone);
+    await page.getByLabel('Business Category').selectOption(mockVendorData.category);
+    await page.getByLabel('Business Description').fill(mockVendorData.description);
+
+    // Upload test files
+    const testFiles = ['test-registration.pdf', 'test-identification.pdf'].map(
+      filename => `tests/e2e/vendor/test-data/${filename}`
+    );
+    await page.setInputFiles('input[name="registration"]', [testFiles[0]]);
+    await page.setInputFiles('input[name="identification"]', [testFiles[1]]);
+    
+    // Submit form
+    await page.getByRole('button', { name: /submit/i }).click();
+    
+    // Verify successful submission
+    await expect(page.getByText('Registration submitted successfully')).toBeVisible();
+    await expect(page).toHaveURL(/.*vendor-dashboard/);
+  });
+
+  test('should handle file upload validation', async ({ page }) => {
+    await page.goto('/vendor-apply');
+
+    // Try to upload invalid file type
+    await page.setInputFiles('input[type="file"]', ['path/to/invalid.exe']);
+    
+    // Check for error message
+    await expect(page.getByText('Invalid file type')).toBeVisible();
+  });
+});
+
+test.describe('Vendor Approval Process', () => {
+  test.beforeEach(async ({ page }) => {
+    // Login as admin
+    await page.goto('/auth/login');
+    await page.getByLabel('Email').fill('admin@test.com');
+    await page.getByLabel('Password').fill('adminpassword');
+    await page.getByRole('button', { name: /login/i }).click();
+  });
+
+  test('admin should be able to approve vendor', async ({ page }) => {
+    // Navigate to vendor approval page
+    await page.goto('/admin-verification');
+    
+    // Find and click on pending vendor
+    await page.getByText(mockVendorData.businessName).click();
+    
+    // Check vendor details
+    await expect(page.getByText(mockVendorData.registrationNumber)).toBeVisible();
+    
+    // Approve vendor
+    await page.getByRole('button', { name: /approve/i }).click();
+    await page.getByRole('button', { name: /confirm/i }).click();
+    
+    // Verify approval
+    await expect(page.getByText('Vendor approved successfully')).toBeVisible();
+  });
+
+  test('admin should be able to reject vendor with reason', async ({ page }) => {
+    await page.goto('/admin-verification');
+    
+    // Find and click on pending vendor
+    await page.getByText(mockVendorData.businessName).click();
+    
+    // Reject vendor
+    await page.getByRole('button', { name: /reject/i }).click();
+    await page.getByLabel('Rejection Reason').fill('Invalid documentation');
+    await page.getByRole('button', { name: /confirm/i }).click();
+    
+    // Verify rejection
+    await expect(page.getByText('Vendor rejected')).toBeVisible();
+  });
+});
+
+test.describe('Vendor Status Updates', () => {
+  test.beforeEach(async ({ page }) => {
+    // Login as vendor
+    await page.goto('/auth/login');
+    await page.getByLabel('Email').fill(mockVendorData.email);
+    await page.getByLabel('Password').fill('vendorpassword');
+    await page.getByRole('button', { name: /login/i }).click();
+  });
+
+  test('vendor should see correct application status', async ({ page }) => {
+    await page.goto('/vendor-dashboard');
+    
+    // Check status is visible
+    const status = await page.getByTestId('application-status');
+    await expect(status).toBeVisible();
+    
+    // Status should be one of the valid states
+    const statusText = await status.textContent();
+    expect(['Pending', 'Approved', 'Rejected']).toContain(statusText);
+  });
+
+  test('vendor should receive notification on status change', async ({ page }) => {
+    await page.goto('/vendor-dashboard');
+    
+    // Check for notification
+    await expect(page.getByTestId('status-notification')).toBeVisible();
+  });
+});

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Upload Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .container { max-width: 600px; margin: 0 auto; }
+        input[type="file"] { margin: 10px 0; }
+        button { padding: 10px 20px; margin: 10px 0; }
+        .result { margin: 20px 0; padding: 10px; border: 1px solid #ccc; }
+        .error { background-color: #ffebee; border-color: #f44336; }
+        .success { background-color: #e8f5e8; border-color: #4caf50; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>PDF Upload Test</h1>
+        
+        <div>
+            <label for="pdfInput">Select PDF file:</label>
+            <input type="file" id="pdfInput" accept=".pdf" />
+            <button onclick="testUpload()">Test Upload</button>
+        </div>
+        
+        <div id="result" class="result" style="display:none;"></div>
+        
+        <div>
+            <h3>Test Steps:</h3>
+            <ol>
+                <li>Select a PDF file (preferably under 800KB for development)</li>
+                <li>Click "Test Upload"</li>
+                <li>Check the result and console logs</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        function testUpload() {
+            const input = document.getElementById('pdfInput');
+            const resultDiv = document.getElementById('result');
+            const file = input.files?.[0];
+            
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result';
+            
+            if (!file) {
+                showResult('Please select a PDF file first.', 'error');
+                return;
+            }
+            
+            console.log('Testing PDF upload:', file);
+            console.log('File details:', {
+                name: file.name,
+                type: file.type,
+                size: file.size,
+                sizeKB: Math.round(file.size / 1024)
+            });
+            
+            // Test file validation
+            if (file.type !== 'application/pdf') {
+                showResult(`Invalid file type: ${file.type}. Expected: application/pdf`, 'error');
+                return;
+            }
+            
+            const MAX_SIZE_DEV = 800 * 1024; // 800KB
+            if (file.size > MAX_SIZE_DEV) {
+                showResult(`File too large: ${Math.round(file.size/1024)}KB. Max: 800KB for development`, 'error');
+                return;
+            }
+            
+            // Test base64 conversion (similar to devWorkaround)
+            testBase64Conversion(file);
+        }
+        
+        function testBase64Conversion(file) {
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                const base64 = e.target.result;
+                console.log('Base64 conversion successful');
+                console.log('Base64 length:', base64.length);
+                console.log('Base64 preview:', base64.substring(0, 100) + '...');
+                
+                // Create data URL like the devWorkaround does
+                const dataUrl = `data:${file.type};base64,${base64.split(',')[1]}`;
+                
+                showResult(`✅ PDF validation and base64 conversion successful!
+                
+File: ${file.name}
+Size: ${Math.round(file.size/1024)}KB
+Type: ${file.type}
+Base64 length: ${base64.length}
+Data URL ready: Yes
+
+This simulates what the devWorkaround service does. Check console for detailed logs.`, 'success');
+            };
+            
+            reader.onerror = function(error) {
+                console.error('Base64 conversion failed:', error);
+                showResult('❌ Base64 conversion failed. Check console for details.', 'error');
+            };
+            
+            reader.readAsDataURL(file);
+        }
+        
+        function showResult(message, type) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.textContent = message;
+            resultDiv.className = `result ${type}`;
+        }
+    </script>
+</body>
+</html>

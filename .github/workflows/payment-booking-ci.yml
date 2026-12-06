@@ -1,0 +1,61 @@
+name: Payment & Booking CI/CD
+
+on:
+  push:
+    branches: [main, testing/JiaEn-payment-flow, testing/Nicholas-Auth&User-Management]
+  pull_request:
+    branches: [main]
+
+jobs:
+  payment-booking-tests:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.17.0'
+          cache: 'npm'
+          
+      - name: Install dependencies
+        run: npm ci
+        
+      - name: Run Payment & Booking Unit Tests
+        run: |
+          echo "🧪 Running Payment & Booking unit tests..."
+          npx vitest run src/features/fnb/stores/cartStore.enhanced.test.ts
+          npx vitest run src/features/shared/services/promoCodeService.simple.test.ts
+          npx vitest run src/features/profile/services/loyaltyPointsService.simple.test.ts
+          
+      - name: Build application
+        run: |
+          echo "🏗️ Building application..."
+          npm run build
+          
+      - name: Install Playwright
+        run: npx playwright install --with-deps
+        
+      - name: Run Payment & Booking E2E Tests
+        run: |
+          echo "🎯 Running Payment & Booking E2E tests..."
+          npx playwright test tests/e2e/payment-booking-testids.spec.ts
+          
+      - name: Upload E2E test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-test-results
+          path: |
+            test-results/
+            playwright-report/
+          
+      - name: Deploy to Production (if main branch)
+        if: success() && github.ref == 'refs/heads/main'
+        run: |
+          echo "🚀 Deploying to production..."
+          echo "Payment & Booking system is ready for deployment!"
+          # Add your deployment commands here
+          # npm run deploy

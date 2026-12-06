@@ -1,0 +1,53 @@
+node_modules
+
+# Output
+.output
+.vercel
+.netlify
+.wrangler
+/.svelte-kit
+/build
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Env
+.env
+.env.*
+!.env.example
+!.env.test
+
+# Local env file used by this project (no leading dot) - DO NOT COMMIT
+env
+
+# Vite
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+
+*storybook.log
+
+serviceAccountKey.json
+.aider*
+aider.exe
+
+# Test artifacts (temporary files, regenerated on each test run)
+test-results/
+/testing/payment-booking/automated-tests/test-results/
+/testing/payment-booking/automated-tests/playwright-report/
+playwright-report/
+.last-run.json
+results.json
+results.xml
+
+# Google Forms API credentials (DO NOT COMMIT)
+scripts/credentials.json
+scripts/token.json
+
+# Firebase Auth user export (contains PII - DO NOT COMMIT)
+users.json
+
+# Local test/report artifacts (regenerated on each run)
+uiux-playwright-report/
+test-results.json

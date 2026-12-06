@@ -1,0 +1,76 @@
+name: Vendor Workflow CI/CD
+
+on:
+  push:
+    branches: [main, testing/YueXin-VendorWorkflow, testing/Nicholas-Auth&User-Management]
+  pull_request:
+    branches: [main]
+
+jobs:
+  vendor-workflow-tests:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.17.0'
+          cache: 'npm'
+          
+      - name: Install dependencies
+        run: npm ci
+        
+      - name: Run Vendor Workflow Unit Tests
+        run: |
+          echo "🧪 Running Vendor Workflow unit tests..."
+          npx vitest run src/lib/utils/__tests__/vendorValidation.spec.ts
+          npx vitest run src/features/vendor/services/registration.simple.test.ts
+          npx vitest run src/features/vendor/stores/vendorStore.simple.test.ts
+          npx vitest run src/features/vendor-auth/services/vendor-registration.test.ts
+          npx vitest run src/features/vendor-auth/stores/vendor.store.test.ts
+          npx vitest run src/features/vendor-auth/components/VendorRegistrationForm.test.ts
+          
+      - name: Build application
+        run: |
+          echo "🏗️ Building application..."
+          npm run build
+          
+      - name: Install Playwright
+        run: npx playwright install --with-deps
+        
+      - name: Run Vendor Workflow E2E Tests
+        run: |
+          echo "🎯 Running Vendor Workflow E2E tests..."
+          npx playwright test tests/e2e/vendor/vendor-workflow.spec.ts --reporter=list
+          npx playwright test tests/e2e/vendor/vendor-registration.spec.ts --reporter=list
+          
+      - name: Upload E2E test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vendor-workflow-e2e-results
+          path: |
+            test-results/
+            playwright-report/
+          
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vendor-workflow-test-report
+          path: playwright-report/
+          retention-days: 30
+          
+      - name: Deploy to Production (if main branch)
+        if: success() && github.ref == 'refs/heads/main'
+        run: |
+          echo "🚀 Deploying to production..."
+          echo "Vendor Workflow system is ready for deployment!"
+          echo "✅ Vendor Registration - Passed"
+          echo "✅ Status Changes - Passed"
+          echo "✅ Approval Flow - Passed"
+          # Add your deployment commands here
+          # npm run deploy

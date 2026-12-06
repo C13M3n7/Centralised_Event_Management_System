@@ -1,0 +1,22 @@
+[
+  {
+    "origin": [
+      "http://localhost:5173",
+      "http://localhost:5174", 
+      "http://localhost:5175",
+      "http://localhost:5176",
+      "http://localhost:5177",
+      "http://127.0.0.1:5173",
+      "http://127.0.0.1:5174",
+      "http://127.0.0.1:5175",
+      "http://127.0.0.1:5176",
+      "http://127.0.0.1:5177",
+      "https://cityservicesevent.com",
+      "https://www.cityservicesevent.com",
+      "https://us-central1-event-management-e606a.cloudfunctions.net"
+    ],
+    "method": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    "responseHeader": ["Content-Type", "Authorization", "x-goog-*", "x-firebase-*"],
+    "maxAgeSeconds": 3600
+  }
+]

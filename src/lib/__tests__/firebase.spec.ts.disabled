@@ -1,0 +1,105 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { db } from '../firebase';
+
+// Mock Firebase modules
+vi.mock('firebase/app', () => {
+    const mockApp = {
+        name: '[DEFAULT]',
+        options: {},
+        container: {
+            getProvider: vi.fn().mockReturnValue({
+                initialize: vi.fn()
+            })
+        }
+    };
+
+    return {
+        initializeApp: vi.fn(() => mockApp),
+        getApp: vi.fn(() => mockApp),
+        getApps: vi.fn(() => [])
+    };
+});
+
+vi.mock('firebase/auth', () => ({
+    getAuth: vi.fn(() => ({
+        currentUser: null,
+        signInWithEmailAndPassword: vi.fn(),
+        signOut: vi.fn(),
+        onAuthStateChanged: vi.fn((callback) => {
+            callback(null);
+            return vi.fn();
+        })
+    })),
+    setPersistence: vi.fn(),
+    browserLocalPersistence: 'LOCAL'
+}));
+
+vi.mock('firebase/firestore', () => ({
+    getFirestore: vi.fn(() => ({
+        collection: vi.fn(),
+        doc: vi.fn(),
+        getDoc: vi.fn(),
+        setDoc: vi.fn()
+    }))
+}));
+
+vi.mock('firebase/functions', () => ({
+    getFunctions: vi.fn(() => ({
+        app: {
+            container: {
+                getProvider: vi.fn()
+            }
+        }
+    }))
+}));
+
+vi.mock('firebase/storage', () => ({
+    getStorage: vi.fn(() => ({
+        ref: vi.fn(),
+        uploadBytes: vi.fn(),
+        getDownloadURL: vi.fn()
+    }))
+}));
+
+vi.mock('firebase/messaging', () => ({
+    getMessaging: vi.fn(() => ({
+        getToken: vi.fn()
+    })),
+    getToken: vi.fn()
+}));
+
+vi.mock('firebase/analytics', () => ({
+    getAnalytics: vi.fn()
+}));
+
+describe('Firebase Configuration', () => {
+    beforeEach(() => {
+        const mockServiceWorker = {
+            register: vi.fn().mockResolvedValue({}),
+            ready: Promise.resolve({}),
+            getRegistration: vi.fn().mockResolvedValue({})
+        };
+        
+        Object.defineProperty(global, 'navigator', {
+            value: {
+                serviceWorker: mockServiceWorker
+            },
+            writable: true,
+            configurable: true
+        });
+    });
+
+    it('should initialize Firebase app', () => {
+        expect(db).toBeDefined();
+    });
+
+    it('should handle auth state changes', async () => {
+        const { getAuth } = await import('firebase/auth');
+        const auth = getAuth();
+        expect(auth.onAuthStateChanged).toBeDefined();
+        
+        const mockCallback = vi.fn();
+        auth.onAuthStateChanged(mockCallback);
+        expect(mockCallback).toHaveBeenCalledWith(null);
+    });
+});

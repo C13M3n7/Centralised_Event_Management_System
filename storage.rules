@@ -1,0 +1,66 @@
+// Firebase Storage Security Rules
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Allow public read access for vendor icons (cuisine filter images)
+    match /vendor_icons/{allPaths=**} {
+      allow read: if true;
+      allow write: if request.auth != null
+                   && request.auth.token.email_verified == true;
+    }
+    
+    // Allow public read access for QR codes (needed for email clients)
+    match /qr-codes/{allPaths=**} {
+      allow read: if true;
+      allow write: if request.auth != null
+                   && request.auth.token.email_verified == true;
+    }
+    
+    // Allow authenticated users to read all other files
+    match /{allPaths=**} {
+      allow read: if request.auth != null;
+    }
+    
+    // Allow authenticated users to upload/update files in events folder
+    match /events/{eventId}/{allPaths=**} {
+      allow write: if request.auth != null
+                   && request.auth.token.email_verified == true;
+    }
+    
+    // Allow authenticated users to upload/update files in users folder
+    match /users/{userId}/{allPaths=**} {
+      allow write: if request.auth != null
+                   && (request.auth.uid == userId || 
+                       request.auth.token.email_verified == true);
+    }
+    
+    // Allow authenticated users to upload/update files in vendors folder
+    match /vendors/{vendorId}/{allPaths=**} {
+      allow write: if request.auth != null
+                   && request.auth.token.email_verified == true;
+    }
+
+    // Allow authenticated users to upload/update files in vendor-documents folder
+    match /vendor-documents/{userId}/{allPaths=**} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Allow authenticated users to upload vendor logo banners
+    match /vendor-logos/{allPaths=**} {
+      allow read, write: if request.auth != null
+                         && request.auth.token.email_verified == true;
+    }
+
+    // Allow authenticated users to upload/update QR codes for tables
+    match /table_qr/{allPaths=**} {
+      allow read, write: if request.auth != null
+                         && request.auth.token.email_verified == true;
+    }
+
+    // Allow temporary uploads for authenticated users
+    match /temp/{allPaths=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
